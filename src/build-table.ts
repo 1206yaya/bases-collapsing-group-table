@@ -17,7 +17,7 @@ import {
   setIcon,
 } from 'obsidian'
 import type { TableSettings } from './types'
-import { buildGroupTree, cleanLabel, groupByNames, nodeTotal, type TreeNode } from './group-tree'
+import { buildGroupTree, cleanLabel, groupByNames, nodeTotal, uniqueNoteCount, type TreeNode } from './group-tree'
 import { formatDate } from './format-date'
 
 // Inline-editable note-property types (written back to frontmatter).
@@ -219,7 +219,7 @@ const buildTable = (container: HTMLElement, args: BuildTableArgs): void => {
       applyAll()
     })
 
-    const noteCount = groups.reduce((sum, g) => sum + g.entries.length, 0)
+    const noteCount = uniqueNoteCount(groups)
     // When nested, the top groups are the distinct first path segments, not the
     // raw Bases groups (full path values).
     const groupCount = settings.subGroup

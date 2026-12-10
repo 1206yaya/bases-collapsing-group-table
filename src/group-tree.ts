@@ -10,9 +10,21 @@ export interface TreeNode {
   entries: BasesEntry[]
 }
 
-// Total entries in a node's whole subtree (for the count badge).
-export const nodeTotal = (node: TreeNode): number =>
-  node.entries.length + [...node.children.values()].reduce((s, c) => s + nodeTotal(c), 0)
+// Distinct notes in a node's whole subtree (for the count badge). A note listed
+// in several branches of the same subtree is counted once.
+const collectPaths = (node: TreeNode, into: Set<string>): Set<string> => {
+  for (const e of node.entries) into.add(e.file.path)
+  for (const c of node.children.values()) collectPaths(c, into)
+  return into
+}
+export const nodeTotal = (node: TreeNode): number => collectPaths(node, new Set()).size
+
+// Distinct notes across all groups (for the "Notes" stat).
+export const uniqueNoteCount = (groups: BasesEntryGroup[]): number => {
+  const paths = new Set<string>()
+  for (const g of groups) for (const e of g.entries) paths.add(e.file.path)
+  return paths.size
+}
 
 // Display a group value without wikilink syntax: "[[Annie Ballet]]" → "Annie
 // Ballet", "[[note|Alias]]" → "Alias". Group headers aren't clickable, so the

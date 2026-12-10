@@ -11,6 +11,9 @@ export interface TableSettings {
   showCount: boolean
   // Split the groupBy value on "/" into a nested tree.
   subGroup: boolean
+  // A list-valued groupBy puts the note in one group per list element (so one
+  // note can sit in several branches) instead of one group for the whole list.
+  explodeLists: boolean
   // Additional properties to sub-group by, in order (each adds one nesting level
   // below the groupBy). Values are used whole — NOT split on "/".
   subCols: string[]

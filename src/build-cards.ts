@@ -1,5 +1,5 @@
 import { BasesEntry, BasesPropertyId, DateValue, setIcon, TFile, Value } from 'obsidian'
-import { buildGroupTree, cleanLabel, groupByNames, nodeTotal, type TreeNode } from './group-tree'
+import { buildGroupTree, cleanLabel, groupByNames, nodeTotal, uniqueNoteCount, type TreeNode } from './group-tree'
 import type { BuildTableArgs } from './build-table'
 import { formatDate } from './format-date'
 import { openLightbox, type LightboxField, type LightboxItem } from './lightbox'
@@ -219,7 +219,7 @@ const buildCards = (container: HTMLElement, args: BuildTableArgs): void => {
       for (const key of allFoldKeys) collapsed.add(key)
       applyAll()
     })
-    const noteCount = groups.reduce((sum, g) => sum + g.entries.length, 0)
+    const noteCount = uniqueNoteCount(groups)
     const groupCount = settings.subGroup ? new Set(keys.map((k) => k.split(SEP)[0])).size : groups.length
     const statsEl = bar.createSpan('bcgt-stats')
     const addStat = (label: string, value: string, sep: string): void => {

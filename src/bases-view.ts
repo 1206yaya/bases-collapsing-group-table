@@ -3,6 +3,7 @@ import buildTable, { type BuildTableArgs } from './build-table'
 import buildCards from './build-cards'
 import renderError from './render-error'
 import type { TableSettings } from './types'
+import { explodeGroups } from './explode-groups'
 
 export const VIEW_TYPE = 'collapsing-group-table'
 export const VIEW_TYPE_CARDS = 'collapsing-group-cards'
@@ -49,7 +50,11 @@ export class GroupTableView extends BasesView {
     this.viewContainerEl.empty()
 
     const settings = this.readSettings()
-    const groups = this.data.groupedData
+    // A note whose groupBy value is a list belongs to every listed group (one
+    // row per group) when "explodeLists" is on.
+    const groups = settings.explodeLists
+      ? explodeGroups({ groups: this.data.groupedData, sorted: this.data.data, ...this.readGroupBy() })
+      : this.data.groupedData
 
     if (!groups || groups.length === 0) {
       renderError(this.viewContainerEl, 'No entries match this view.')
@@ -178,6 +183,8 @@ export class GroupTableView extends BasesView {
       // default true
       showCount: this.config.get('showCount') !== false,
       subGroup: this.config.get('subGroup') === true,
+      // default true
+      explodeLists: this.config.get('explodeLists') !== false,
       subCols: this.readSubCols(),
       openBehavior: typeof this.config.get('openBehavior') === 'string'
         ? (this.config.get('openBehavior') as string)
@@ -185,6 +192,18 @@ export class GroupTableView extends BasesView {
       // Per-view value wins; blank inherits the global setting.
       dateFormat: (typeof df === 'string' && df.trim()) || this.getGlobalDateFormat(),
     }
+  }
+
+  // The view's groupBy property (as a property id) and direction. `groupBy`
+  // isn't fully typed in the public API, so read it defensively.
+  private readGroupBy(): { groupBy: BasesPropertyId | null; direction: 'ASC' | 'DESC' } {
+    const gb = (this.config as unknown as { groupBy?: { property?: unknown; direction?: unknown } })
+      .groupBy
+    const raw = typeof gb?.property === 'string' ? gb.property.trim() : ''
+    const direction = gb?.direction === 'DESC' ? 'DESC' : 'ASC'
+    if (!raw) return { groupBy: null, direction }
+    const id = /^(note|file|formula)\./.test(raw) ? raw : `note.${raw}`
+    return { groupBy: id as BasesPropertyId, direction }
   }
 
   // Resolve the "strip prefix" option (only when nesting). The field may hold a

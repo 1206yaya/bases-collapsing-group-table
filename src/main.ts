@@ -64,6 +64,12 @@ export default class CollapsingGroupTablePlugin extends Plugin {
             default: false,
           },
           {
+            type: 'toggle',
+            displayName: 'List values: show the note under every listed group',
+            key: 'explodeLists',
+            default: true,
+          },
+          {
             type: 'property',
             displayName: 'Sub-group by (2nd level)',
             key: 'subCol1',
