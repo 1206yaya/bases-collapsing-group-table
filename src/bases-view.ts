@@ -194,7 +194,7 @@ export class GroupTableView extends BasesView {
       dateFormat: (typeof df === 'string' && df.trim()) || this.getGlobalDateFormat(),
       groupNoteFolder: typeof gnf === 'string' ? gnf.trim() : '',
       // default true
-      breadcrumb: this.config.get('breadcrumb') !== false,
+      breadcrumb: this.config.get('breadcrumb') === true,
     }
   }
 

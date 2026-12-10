@@ -27,6 +27,6 @@ export interface TableSettings {
   // Folder holding one note per group ("category notes"). When a note named
   // after a group exists there, the group header links to it. Blank = off.
   groupNoteFolder: string
-  // Sub-group headers show their ancestors ("A → B") rather than just "B".
+  // Sub-group headers show their ancestors ("A → B") rather than just "B". Off by default.
   breadcrumb: boolean
 }

@@ -96,7 +96,7 @@ export default class CollapsingGroupTablePlugin extends Plugin {
             type: 'toggle',
             displayName: 'Show parent path in sub-group headers (A → B)',
             key: 'breadcrumb',
-            default: true,
+            default: false,
           },
           {
             type: 'text',

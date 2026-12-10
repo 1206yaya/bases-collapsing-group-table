@@ -908,7 +908,7 @@ const buildTable = (container: HTMLElement, args: BuildTableArgs): void => {
   }
 
   // A collapsible header row (top group or, when depth > 0, a sub-group). Single
-  // spanning cell; sub-groups are indented by depth and show a "A → B" breadcrumb.
+  // spanning cell; sub-groups are indented by depth and, with the breadcrumb option, read "A → B".
   const renderHeader = (
     tbody: HTMLElement,
     depth: number,
