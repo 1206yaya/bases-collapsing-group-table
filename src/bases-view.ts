@@ -4,6 +4,7 @@ import buildCards from './build-cards'
 import renderError from './render-error'
 import type { TableSettings } from './types'
 import { explodeGroups } from './explode-groups'
+import { readGroupOrder, sortByOrder } from './group-order'
 
 export const VIEW_TYPE = 'collapsing-group-table'
 export const VIEW_TYPE_CARDS = 'collapsing-group-cards'
@@ -12,6 +13,8 @@ export const VIEW_TYPE_CARDS = 'collapsing-group-cards'
 // saved folds to the accordion/start-collapsed options so changing those
 // re-applies the default instead of restoring stale folds.
 const FOLD_KEY = 'foldState'
+// View-config key holding the manual group order: a flat list of fold keys.
+const ORDER_KEY = 'groupOrder'
 
 export class GroupTableView extends BasesView {
   readonly type: string = VIEW_TYPE
@@ -52,7 +55,7 @@ export class GroupTableView extends BasesView {
     const settings = this.readSettings()
     // A note whose groupBy value is a list belongs to every listed group (one
     // row per group) when "explodeLists" is on.
-    const groups = settings.explodeLists
+    let groups = settings.explodeLists
       ? explodeGroups({ groups: this.data.groupedData, sorted: this.data.data, ...this.readGroupBy() })
       : this.data.groupedData
 
@@ -86,13 +89,26 @@ export class GroupTableView extends BasesView {
       return k
     }
 
-    const allKeys = groups.map((g) => strip(keyOf(g)))
+    let allKeys = groups.map((g) => strip(keyOf(g)))
+    // Manual order, un-nested: each Bases group is one top group, so rearrange
+    // the groups themselves. (When nesting, buildGroupTree arranges each level.)
+    if (!settings.subGroup && settings.groupOrder.length > 0) {
+      const keysIn = allKeys
+      const groupsIn = groups
+      const idx = sortByOrder(keysIn.map((_, i) => i), (i) => keysIn[i], settings.groupOrder)
+      groups = idx.map((i) => groupsIn[i])
+      allKeys = idx.map((i) => keysIn[i])
+    }
     // Top-level fold keys. With sub-grouping (Option X) the group value is split
     // on '/', so the top level is the distinct first segments; otherwise each
     // full group value is its own top group. An empty key (base-folder root) is
     // not a foldable group, so drop it here.
     const topKeys = settings.subGroup
-      ? Array.from(new Set(allKeys.map((k) => k.split('/')[0]).filter((k) => k.length > 0)))
+      ? sortByOrder(
+          Array.from(new Set(allKeys.map((k) => k.split('/')[0]).filter((k) => k.length > 0))),
+          (k) => k,
+          settings.groupOrder,
+        )
       : allKeys
 
     // The signature ties saved folds to the options that change the fold-key
@@ -147,6 +163,7 @@ export class GroupTableView extends BasesView {
           this.userTouched = true
           this.saveFold()
         },
+        saveGroupOrder: (siblings) => this.saveGroupOrder(siblings),
       })
     } catch (e) {
       renderError(this.viewContainerEl, `Could not render the view: ${String(e)}`)
@@ -177,6 +194,7 @@ export class GroupTableView extends BasesView {
     const df = this.config.get('dateFormat')
     const rh = this.config.get('rowHeight')
     const gnf = this.config.get('groupNoteFolder')
+    const manualOrder = this.config.get('manualOrder') === true
     return {
       rowHeight: typeof rh === 'string' ? rh : 'short',
       accordion: this.config.get('accordion') === true,
@@ -195,6 +213,8 @@ export class GroupTableView extends BasesView {
       groupNoteFolder: typeof gnf === 'string' ? gnf.trim() : '',
       // default true
       breadcrumb: this.config.get('breadcrumb') === true,
+      manualOrder,
+      groupOrder: manualOrder ? readGroupOrder(this.config.get(ORDER_KEY)) : [],
     }
   }
 
@@ -260,6 +280,17 @@ export class GroupTableView extends BasesView {
   private resolveCollapsed(allKeys: string[], settings: TableSettings): Set<string> {
     if (settings.accordion) return new Set(allKeys.slice(1))
     return settings.startCollapsed ? new Set(allKeys) : new Set<string>()
+  }
+
+  // Save a dragged sibling set's new order, then redraw. The siblings replace
+  // their old positions in the list; other levels' entries are kept. Runs from a
+  // drop, so the view is on-screen (same guard as the fold write).
+  private saveGroupOrder(siblings: string[]): void {
+    if (!this.viewContainerEl.isConnected) return
+    const moved = new Set(siblings)
+    const kept = readGroupOrder(this.config.get(ORDER_KEY)).filter((k) => !moved.has(k))
+    this.config.set(ORDER_KEY, [...kept, ...siblings])
+    this.onDataUpdated()
   }
 
   // Write the current fold state to the view config. Guarded to only run while

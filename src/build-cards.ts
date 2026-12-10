@@ -3,6 +3,7 @@ import { buildGroupTree, cleanLabel, groupByNames, nodeTotal, uniqueNoteCount, t
 import type { BuildTableArgs } from './build-table'
 import { formatDate } from './format-date'
 import { findGroupNote, renderGroupNoteLink } from './group-note'
+import { createGroupDrag, siblingKeys } from './group-order'
 import { openLightbox, type LightboxField, type LightboxItem } from './lightbox'
 
 // Card-specific config — our own options (config.get/getAsPropertyId) plus the
@@ -54,6 +55,14 @@ const buildCards = (container: HTMLElement, args: BuildTableArgs): void => {
   const chevrons: { key: string; el: HTMLElement }[] = []
   const descendants = new Map<string, string[]>()
   const directChildren = new Map<string, string[]>()
+  // Drag-to-reorder for group headers (only with the "manual order" option).
+  const groupDrag =
+    isGrouped && settings.manualOrder
+      ? createGroupDrag({
+          siblingsOf: (key) => siblingKeys(key, topLevelKeys, directChildren),
+          onReorder: args.saveGroupOrder,
+        })
+      : null
 
   // ---- card config ----
   const cardCfg = config as unknown as CardConfig
@@ -408,6 +417,7 @@ const buildCards = (container: HTMLElement, args: BuildTableArgs): void => {
     if (node.children.size > 1) {
       header.createSpan({ cls: 'bcgt-subgroup-tally', text: String(node.children.size) })
     }
+    groupDrag?.attach(header, header, foldKey)
     header.addEventListener('click', () => (isTop ? toggleTop(foldKey) : toggleFold(foldKey)))
 
     const childAncestors = [...ancestors, foldKey]

@@ -1,5 +1,6 @@
 import { BasesEntry, BasesEntryGroup, BasesPropertyId, Value } from 'obsidian'
 import type { TableSettings } from './types'
+import { sortByOrder } from './group-order'
 
 // A node in the grouped hierarchy. `key` is the full path prefix and doubles as
 // the fold key; `label` is this level's segment text.
@@ -145,6 +146,19 @@ export const buildGroupTree = (
     }
     if (node) partition(node, group.entries, cols)
   })
+
+  // Manual order: rearrange every level's siblings before the relationship
+  // maps are recorded, so "first sub-group" and accordion follow what is shown.
+  const order = settings.groupOrder
+  const arrange = (level: Map<string, TreeNode>): void => {
+    const nodes = sortByOrder([...level.values()], (n) => n.key, order)
+    level.clear()
+    for (const n of nodes) {
+      level.set(n.key, n)
+      arrange(n.children)
+    }
+  }
+  if (order.length > 0) arrange(rootMap)
 
   // Record tree relationships for the open/close behaviors.
   const collect = (node: TreeNode): string[] => {

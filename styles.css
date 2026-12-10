@@ -961,3 +961,38 @@
   color: var(--link-color);
   text-decoration-color: currentColor;
 }
+
+/* ---- manual group order: drag grip + drop indicator ---- */
+.bcgt-drag-grip {
+  display: inline-flex;
+  align-items: center;
+  cursor: grab;
+  color: var(--text-faint);
+  opacity: 0;
+  transition: opacity 0.1s;
+}
+
+.bcgt-drag-grip .svg-icon {
+  width: var(--icon-s);
+  height: var(--icon-s);
+}
+
+.bcgt-group-header:hover .bcgt-drag-grip,
+.bcgt-subgroup-header:hover .bcgt-drag-grip,
+.bcgt-card-group:hover .bcgt-drag-grip {
+  opacity: 1;
+}
+
+.bcgt-dragging {
+  opacity: 0.4;
+}
+
+.bcgt-drop-before > td,
+.bcgt-card-group.bcgt-drop-before {
+  box-shadow: inset 0 2px 0 var(--interactive-accent);
+}
+
+.bcgt-drop-after > td,
+.bcgt-card-group.bcgt-drop-after {
+  box-shadow: inset 0 -2px 0 var(--interactive-accent);
+}

@@ -99,6 +99,12 @@ export default class CollapsingGroupTablePlugin extends Plugin {
             default: false,
           },
           {
+            type: 'toggle',
+            displayName: 'Manual group order (drag a header by its grip to reorder)',
+            key: 'manualOrder',
+            default: false,
+          },
+          {
             type: 'text',
             displayName: 'Group notes folder (header links to the note named after the group)',
             key: 'groupNoteFolder',

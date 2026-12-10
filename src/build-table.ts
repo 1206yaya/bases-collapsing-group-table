@@ -21,6 +21,7 @@ import type { TableSettings } from './types'
 import { buildGroupTree, cleanLabel, groupByNames, nodeTotal, uniqueNoteCount, type TreeNode } from './group-tree'
 import { formatDate } from './format-date'
 import { findGroupNote, renderGroupNoteLink } from './group-note'
+import { createGroupDrag, siblingKeys } from './group-order'
 
 // Inline-editable note-property types (written back to frontmatter).
 type EditType = 'bool' | 'number' | 'date' | 'text' | 'list'
@@ -104,6 +105,8 @@ export interface BuildTableArgs {
   // Called when the user manually folds/unfolds, so the view stops auto-applying
   // the start-collapsed default and preserves the user's choice.
   markTouched: () => void
+  // Called with a sibling set's new order when a group header is dropped.
+  saveGroupOrder: (siblings: string[]) => void
 }
 
 const buildTable = (container: HTMLElement, args: BuildTableArgs): void => {
@@ -128,6 +131,14 @@ const buildTable = (container: HTMLElement, args: BuildTableArgs): void => {
   // fold keys, and → its ordered direct-child fold keys.
   const descendants = new Map<string, string[]>()
   const directChildren = new Map<string, string[]>()
+  // Drag-to-reorder for group headers (only with the "manual order" option).
+  const groupDrag =
+    isGrouped && settings.manualOrder
+      ? createGroupDrag({
+          siblingsOf: (key) => siblingKeys(key, topLevelKeys, directChildren),
+          onReorder: args.saveGroupOrder,
+        })
+      : null
 
   // Sync all rows' visibility and chevrons to the `collapsed` set.
   const applyAll = (): void => {
@@ -955,6 +966,7 @@ const buildTable = (container: HTMLElement, args: BuildTableArgs): void => {
     if (subCount > 1) {
       inner.createSpan({ cls: 'bcgt-subgroup-tally', text: String(subCount) })
     }
+    groupDrag?.attach(tr, inner, foldKey)
     tr.addEventListener('click', () => (isTop ? toggleTop(foldKey) : toggleFold(foldKey)))
   }
 

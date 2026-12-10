@@ -29,4 +29,9 @@ export interface TableSettings {
   groupNoteFolder: string
   // Sub-group headers show their ancestors ("A → B") rather than just "B". Off by default.
   breadcrumb: boolean
+  // Group headers get a drag grip and follow the saved `groupOrder`.
+  manualOrder: boolean
+  // The saved manual order (fold keys); empty when `manualOrder` is off, so the
+  // groups keep the order Bases sorted them in.
+  groupOrder: string[]
 }
