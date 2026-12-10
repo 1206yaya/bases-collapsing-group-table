@@ -119,6 +119,7 @@ Options are set from the Base **view configuration** menu, grouped into sections
 | Start with groups collapsed | off | Open with all groups folded. |
 | Show entry count on group headers | on | Show the entry-count badge. |
 | Split groupBy value on "/" to nest | off | Split `/`-delimited group values into a nested tree. |
+| Show parent path in sub-group headers | on | Sub-group headers read `A → B`; turn off to show just `B`. |
 | Group notes folder | blank | Folder of "category notes". A group whose name matches a note there (`<folder>/<full/path>.md`, else `<folder>/<name>.md`) shows its header as a link to that note. Blank turns it off. |
 | Sub-group by (2nd / 3rd level) | — | Nest by additional columns (mutually exclusive with the "/" split). |
 | When opening a group | First sub-group | On open, expand the first / all / no sub-groups. |

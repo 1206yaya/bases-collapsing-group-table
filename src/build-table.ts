@@ -979,7 +979,7 @@ const buildTable = (container: HTMLElement, args: BuildTableArgs): void => {
       depth,
       node.key,
       ancestors,
-      breadcrumb.join(' → '),
+      settings.breadcrumb ? breadcrumb.join(' → ') : segLabel,
       nodeTotal(node),
       node.children.size,
       treePrefix,
