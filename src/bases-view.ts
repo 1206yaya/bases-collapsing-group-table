@@ -176,6 +176,7 @@ export class GroupTableView extends BasesView {
   private readSettings(): TableSettings {
     const df = this.config.get('dateFormat')
     const rh = this.config.get('rowHeight')
+    const gnf = this.config.get('groupNoteFolder')
     return {
       rowHeight: typeof rh === 'string' ? rh : 'short',
       accordion: this.config.get('accordion') === true,
@@ -191,6 +192,7 @@ export class GroupTableView extends BasesView {
         : 'first',
       // Per-view value wins; blank inherits the global setting.
       dateFormat: (typeof df === 'string' && df.trim()) || this.getGlobalDateFormat(),
+      groupNoteFolder: typeof gnf === 'string' ? gnf.trim() : '',
     }
   }
 

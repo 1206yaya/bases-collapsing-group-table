@@ -2,6 +2,7 @@ import { BasesEntry, BasesPropertyId, DateValue, setIcon, TFile, Value } from 'o
 import { buildGroupTree, cleanLabel, groupByNames, nodeTotal, uniqueNoteCount, type TreeNode } from './group-tree'
 import type { BuildTableArgs } from './build-table'
 import { formatDate } from './format-date'
+import { findGroupNote, renderGroupNoteLink } from './group-note'
 import { openLightbox, type LightboxField, type LightboxItem } from './lightbox'
 
 // Card-specific config — our own options (config.get/getAsPropertyId) plus the
@@ -397,7 +398,13 @@ const buildCards = (container: HTMLElement, args: BuildTableArgs): void => {
       header.createSpan({ cls: 'bcgt-group-count', text: String(nodeTotal(node)) })
     }
     const label = header.createSpan('bcgt-group-label')
-    label.setText(node.label === '__bcgt_none__' ? '(none)' : cleanLabel(node.label))
+    const labelText = node.label === '__bcgt_none__' ? '(none)' : cleanLabel(node.label)
+    const noteFile = findGroupNote(app, settings.groupNoteFolder, node.key, node.label)
+    if (noteFile) {
+      renderGroupNoteLink(label, labelText, noteFile, app, { source: view.type, hoverParent: view })
+    } else {
+      label.setText(labelText)
+    }
     if (node.children.size > 1) {
       header.createSpan({ cls: 'bcgt-subgroup-tally', text: String(node.children.size) })
     }

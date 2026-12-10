@@ -24,4 +24,7 @@ export interface TableSettings {
   // string = use Obsidian's default date rendering. Works around the Bases API
   // not exposing the per-property date format to custom views.
   dateFormat: string
+  // Folder holding one note per group ("category notes"). When a note named
+  // after a group exists there, the group header links to it. Blank = off.
+  groupNoteFolder: string
 }

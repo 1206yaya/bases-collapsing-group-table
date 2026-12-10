@@ -92,6 +92,13 @@ export default class CollapsingGroupTablePlugin extends Plugin {
               none: 'Open no sub-groups',
             },
           },
+          {
+            type: 'text',
+            displayName: 'Group notes folder (header links to the note named after the group)',
+            key: 'groupNoteFolder',
+            default: '',
+            placeholder: 'Categories',
+          },
         ],
       }
     }

@@ -13,12 +13,14 @@ import {
   ListValue,
   NumberValue,
   StringValue,
+  TFile,
   Value,
   setIcon,
 } from 'obsidian'
 import type { TableSettings } from './types'
 import { buildGroupTree, cleanLabel, groupByNames, nodeTotal, uniqueNoteCount, type TreeNode } from './group-tree'
 import { formatDate } from './format-date'
+import { findGroupNote, renderGroupNoteLink } from './group-note'
 
 // Inline-editable note-property types (written back to frontmatter).
 type EditType = 'bool' | 'number' | 'date' | 'text' | 'list'
@@ -899,6 +901,12 @@ const buildTable = (container: HTMLElement, args: BuildTableArgs): void => {
     }
   }
 
+  // The group's category note (if the view names a folder and the note exists).
+  const groupNote = (key: string, label: string, text: string): { file: TFile; text: string } | null => {
+    const file = findGroupNote(app, settings.groupNoteFolder, key, label)
+    return file ? { file, text } : null
+  }
+
   // A collapsible header row (top group or, when depth > 0, a sub-group). Single
   // spanning cell; sub-groups are indented by depth and show a "A → B" breadcrumb.
   const renderHeader = (
@@ -911,6 +919,7 @@ const buildTable = (container: HTMLElement, args: BuildTableArgs): void => {
     subCount: number,
     treePrefix: string,
     labelValue?: Value | null,
+    note?: { file: TFile; text: string } | null,
   ): void => {
     allFoldKeys.add(foldKey)
     const isTop = depth === 0
@@ -928,7 +937,12 @@ const buildTable = (container: HTMLElement, args: BuildTableArgs): void => {
       inner.createSpan({ cls: 'bcgt-group-count', text: String(count) })
     }
     const label = inner.createSpan('bcgt-group-label')
-    if (labelValue) {
+    if (note) {
+      // Breadcrumb ancestors stay plain text; only this group's own name links.
+      const own = labelText.lastIndexOf(note.text)
+      if (own > 0) label.appendText(labelText.slice(0, own))
+      renderGroupNoteLink(label, note.text, note.file, app, { source: view.type, hoverParent: view })
+    } else if (labelValue) {
       try {
         labelValue.renderTo(label, app.renderContext)
       } catch {
@@ -969,6 +983,8 @@ const buildTable = (container: HTMLElement, args: BuildTableArgs): void => {
       nodeTotal(node),
       node.children.size,
       treePrefix,
+      null,
+      groupNote(node.key, node.label, segLabel),
     )
     const childAncestors = [...ancestors, node.key]
     const childPrefix = depth === 0 ? '' : prefix + (isLast ? '    ' : '│   ')
@@ -1032,7 +1048,10 @@ const buildTable = (container: HTMLElement, args: BuildTableArgs): void => {
       if (isGrouped) {
         const hasKey = group.hasKey() && group.key
         const labelStr = hasKey ? cleanLabel(group.key!.toString()) : '(none)'
-        renderHeader(tbody, 0, topKey, [], labelStr, group.entries.length, 0, '')
+        renderHeader(
+          tbody, 0, topKey, [], labelStr, group.entries.length, 0, '', null,
+          hasKey ? groupNote(topKey, labelStr, labelStr) : null,
+        )
         baseAncestors = [topKey]
       }
       for (const entry of group.entries) renderDataRow(tbody, entry, baseAncestors, '')

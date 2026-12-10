@@ -948,3 +948,16 @@
     opacity: 0.85;
   }
 }
+
+/* Group header whose label links to the group's category note. */
+.bcgt-group-label .bcgt-group-note-link {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--text-faint);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.bcgt-group-label .bcgt-group-note-link:hover {
+  color: var(--link-color);
+  text-decoration-color: currentColor;
+}
