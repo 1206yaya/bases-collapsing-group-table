@@ -551,6 +551,28 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Per-level fold buttons after the header label: one chevron per level below. */
+.bcgt-level-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--size-2-1);
+  margin-left: var(--size-4-2);
+}
+
+.bcgt-level-btn {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-muted);
+  border-radius: var(--radius-s);
+  cursor: pointer;
+  transition: transform 0.1s ease;
+}
+
+.bcgt-level-btn:hover {
+  color: var(--text-normal);
+  background-color: var(--background-modifier-hover);
+}
+
 /* ---- collapsed state ---- */
 /* Chevron points right when its own fold is collapsed. */
 .bcgt-chev-collapsed {

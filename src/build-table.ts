@@ -148,6 +148,42 @@ const buildTable = (container: HTMLElement, args: BuildTableArgs): void => {
     for (const { key, el } of chevrons) {
       el.toggleClass('bcgt-chev-collapsed', collapsed.has(key))
     }
+    for (const { el, keys: levelKeys } of levelButtons) {
+      el.toggleClass('bcgt-chev-collapsed', levelKeys.every((k) => collapsed.has(k)))
+    }
+  }
+
+  // Per-header "fold level n" buttons: each holds the fold keys n levels below
+  // its header and reads as collapsed when all of them are.
+  const levelButtons: { el: HTMLElement; keys: string[] }[] = []
+
+  // The fold keys below `key`, one array per level (direct children first).
+  const levelsBelow = (key: string): string[][] => {
+    const levels: string[][] = []
+    let cur = directChildren.get(key) ?? []
+    while (cur.length > 0) {
+      levels.push(cur)
+      cur = cur.flatMap((k) => directChildren.get(k) ?? [])
+    }
+    return levels
+  }
+
+  // Open or close every group on one level below `key`. Opening also opens the
+  // header itself and the levels in between, so the target level is visible;
+  // closing collapses the level's descendants too (same as a manual close).
+  const toggleLevel = (key: string, levels: string[][], index: number): void => {
+    markTouched()
+    const target = levels[index]
+    if (target.every((k) => collapsed.has(k))) {
+      collapsed.delete(key)
+      for (let i = 0; i <= index; i++) for (const k of levels[i]) collapsed.delete(k)
+    } else {
+      for (const k of target) {
+        collapsed.add(k)
+        for (const d of descendants.get(k) ?? []) collapsed.add(d)
+      }
+    }
+    applyAll()
   }
 
   // Apply the "when opening a group" setting to a key's sub-groups.
@@ -965,6 +1001,26 @@ const buildTable = (container: HTMLElement, args: BuildTableArgs): void => {
     if (labelText === '(none)') label.addClass('bcgt-group-none')
     if (subCount > 1) {
       inner.createSpan({ cls: 'bcgt-subgroup-tally', text: String(subCount) })
+    }
+    // Accordion keeps one group open per level, so "open a whole level" has no
+    // meaning there.
+    if (settings.levelButtons && !settings.accordion) {
+      const levels = levelsBelow(foldKey)
+      if (levels.length > 0) {
+        const box = inner.createSpan('bcgt-level-btns')
+        levels.forEach((levelKeys, i) => {
+          const btn = box.createSpan({
+            cls: 'bcgt-level-btn',
+            attr: { role: 'button', 'aria-label': `Fold level ${i + 1} below` },
+          })
+          setIcon(btn, 'chevron-down')
+          levelButtons.push({ el: btn, keys: levelKeys })
+          btn.addEventListener('click', (evt) => {
+            evt.stopPropagation()
+            toggleLevel(foldKey, levels, i)
+          })
+        })
+      }
     }
     groupDrag?.attach(tr, inner, foldKey)
     tr.addEventListener('click', () => (isTop ? toggleTop(foldKey) : toggleFold(foldKey)))

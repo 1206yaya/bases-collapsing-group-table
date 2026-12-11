@@ -100,6 +100,12 @@ export default class CollapsingGroupTablePlugin extends Plugin {
           },
           {
             type: 'toggle',
+            displayName: 'Level fold buttons on group headers (one chevron per level below)',
+            key: 'levelButtons',
+            default: false,
+          },
+          {
+            type: 'toggle',
             displayName: 'Manual group order (drag a header by its grip to reorder)',
             key: 'manualOrder',
             default: false,
