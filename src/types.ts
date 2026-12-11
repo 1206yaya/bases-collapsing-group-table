@@ -30,7 +30,7 @@ export interface TableSettings {
   // Sub-group headers show their ancestors ("A → B") rather than just "B". Off by default.
   breadcrumb: boolean
   // Each group header gets one chevron button per level below it; a button
-  // folds/unfolds every group on that level at once. Off by default.
+  // folds/unfolds every group on that level at once. On by default.
   levelButtons: boolean
   // Group headers get a drag grip and follow the saved `groupOrder`.
   manualOrder: boolean

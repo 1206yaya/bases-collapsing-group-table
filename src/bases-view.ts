@@ -213,7 +213,8 @@ export class GroupTableView extends BasesView {
       groupNoteFolder: typeof gnf === 'string' ? gnf.trim() : '',
       // default true
       breadcrumb: this.config.get('breadcrumb') === true,
-      levelButtons: this.config.get('levelButtons') === true,
+      // default true
+      levelButtons: this.config.get('levelButtons') !== false,
       manualOrder,
       groupOrder: manualOrder ? readGroupOrder(this.config.get(ORDER_KEY)) : [],
     }

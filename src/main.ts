@@ -102,7 +102,7 @@ export default class CollapsingGroupTablePlugin extends Plugin {
             type: 'toggle',
             displayName: 'Level fold buttons on group headers (one chevron per level below)',
             key: 'levelButtons',
-            default: false,
+            default: true,
           },
           {
             type: 'toggle',
