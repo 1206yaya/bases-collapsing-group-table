@@ -130,6 +130,12 @@ export default class CollapsingGroupTablePlugin extends Plugin {
           },
           {
             type: 'toggle',
+            displayName: 'Cmd/Ctrl+C closes the group under the mouse (table only)',
+            key: 'hoverFoldKey',
+            default: true,
+          },
+          {
+            type: 'toggle',
             displayName: 'Manual group order (drag a header by its grip to reorder)',
             key: 'manualOrder',
             default: false,

@@ -1,5 +1,5 @@
-import { BasesView, BasesPropertyId, debounce, QueryController } from 'obsidian'
-import buildTable, { type BuildTableArgs } from './build-table'
+import { BasesView, BasesPropertyId, debounce, Platform, QueryController } from 'obsidian'
+import buildTable, { type BuildTableArgs, type CloseGroupAt } from './build-table'
 import buildCards from './build-cards'
 import renderError from './render-error'
 import type { TableSettings } from './types'
@@ -45,6 +45,10 @@ export class GroupTableView extends BasesView {
   // from the plugin class (no circular import).
   private getGlobalDateFormat: () => string
 
+  // The fold shortcut's closer for the current render; null when there is no
+  // group to close (ungrouped table, cards, error message).
+  private closeGroupAt: CloseGroupAt | null = null
+
   constructor(
     controller: QueryController,
     parentEl: HTMLElement,
@@ -55,8 +59,41 @@ export class GroupTableView extends BasesView {
     this.getGlobalDateFormat = getGlobalDateFormat
   }
 
+  onload(): void {
+    super.onload()
+    // Capture phase, so the fold runs before anything else treats the key as copy.
+    this.registerDomEvent(this.viewContainerEl.ownerDocument, 'keydown', (evt) => this.onFoldKey(evt), {
+      capture: true,
+    })
+  }
+
+  // Cmd+C (Ctrl+C elsewhere) with the mouse over a group header or row closes
+  // that group. Copy still wins when text is selected or a cell is being edited.
+  private onFoldKey(evt: KeyboardEvent): void {
+    if (!this.closeGroupAt || this.config.get('hoverFoldKey') === false) return
+    if (evt.isComposing || evt.shiftKey || evt.altKey) return
+    const mod = Platform.isMacOS ? evt.metaKey && !evt.ctrlKey : evt.ctrlKey && !evt.metaKey
+    if (!mod || (evt.code !== 'KeyC' && evt.key.toLowerCase() !== 'c')) return
+    const doc = this.viewContainerEl.ownerDocument
+    if (doc.getSelection()?.toString()) return
+    const active = doc.activeElement
+    if (
+      active instanceof HTMLElement &&
+      this.viewContainerEl.contains(active) &&
+      (active.isContentEditable || active.matches('input, textarea, select'))
+    ) {
+      return
+    }
+    const hovered = this.viewContainerEl.querySelectorAll<HTMLElement>('tr:hover')
+    const row = hovered[hovered.length - 1]
+    if (!row || !this.closeGroupAt(row)) return
+    evt.preventDefault()
+    evt.stopPropagation()
+  }
+
   onDataUpdated(): void {
     this.viewContainerEl.empty()
+    this.closeGroupAt = null
 
     const settings = this.readSettings()
     // A note whose groupBy value is a list belongs to every listed group (one
@@ -152,7 +189,7 @@ export class GroupTableView extends BasesView {
     // Guard the whole render so an unexpected error shows a message instead of
     // leaving a broken/blank view.
     try {
-      this.build(this.viewContainerEl, {
+      this.closeGroupAt = this.build(this.viewContainerEl, {
         app: this.app,
         view: this,
         groups,
@@ -177,8 +214,8 @@ export class GroupTableView extends BasesView {
   }
 
   // The renderer — overridden by the cards view. Default is the table.
-  protected build(container: HTMLElement, args: BuildTableArgs): void {
-    buildTable(container, args)
+  protected build(container: HTMLElement, args: BuildTableArgs): CloseGroupAt | null {
+    return buildTable(container, args)
   }
 
   // Columns to display. Table: the configured order, falling back to all visible
@@ -340,8 +377,9 @@ export class GroupTableView extends BasesView {
 export class GroupCardsView extends GroupTableView {
   readonly type: string = VIEW_TYPE_CARDS
 
-  protected build(container: HTMLElement, args: BuildTableArgs): void {
+  protected build(container: HTMLElement, args: BuildTableArgs): CloseGroupAt | null {
     buildCards(container, args)
+    return null
   }
 
   // Cards show covers/titles even with no fields, so don't require columns and

@@ -126,7 +126,12 @@ export interface BuildTableArgs {
   saveGroupOrder: (siblings: string[]) => void
 }
 
-const buildTable = (container: HTMLElement, args: BuildTableArgs): void => {
+// Closes the group a row belongs to; false when the row folds nothing.
+export type CloseGroupAt = (row: HTMLElement) => boolean
+
+// Renders the table. Returns the closer for the fold shortcut, or null when the
+// table is not grouped.
+const buildTable = (container: HTMLElement, args: BuildTableArgs): CloseGroupAt | null => {
   const { app, view, groups, columns, config, isGrouped, settings, keys, collapsed, applyOpenDefault, markTouched } =
     args
 
@@ -143,6 +148,8 @@ const buildTable = (container: HTMLElement, args: BuildTableArgs): void => {
   const rowMeta: { el: HTMLElement; ancestors: string[] }[] = []
   // Each header's chevron, keyed by its own fold key, for rotation.
   const chevrons: { key: string; el: HTMLElement }[] = []
+  // Each header row → its own fold key.
+  const headerKeys = new Map<HTMLElement, string>()
   // Tree relationships (populated during render): a fold key → all its descendant
   // fold keys, and → its ordered direct-child fold keys.
   const descendants = new Map<string, string[]>()
@@ -1051,6 +1058,7 @@ const buildTable = (container: HTMLElement, args: BuildTableArgs): void => {
     const tr = tbody.createEl('tr', { cls: isTop ? 'bcgt-group-header' : 'bcgt-subgroup-header' })
     if (settings.depthColors) tr.addClass(`bcgt-depth-${Math.min(depth, MAX_BAND_DEPTH)}`)
     rowMeta.push({ el: tr, ancestors })
+    headerKeys.set(tr, foldKey)
     const cell = tr.createEl('td', { cls: isTop ? 'bcgt-group-cell' : 'bcgt-subgroup-cell' })
     // With the group note's own entry, the header is that note's row: the label
     // takes the first column and the other columns show the note's values.
@@ -1279,6 +1287,22 @@ const buildTable = (container: HTMLElement, args: BuildTableArgs): void => {
 
   applyAll()
 
+  // The fold shortcut: close the innermost open group the row sits in — a
+  // header's own group, or the group above a data row. A header already closed
+  // closes its parent, so pressing again walks up the tree.
+  const closeGroupAt: CloseGroupAt = (row) => {
+    const meta = rowMeta.find((m) => m.el === row)
+    if (!meta) return false
+    const own = headerKeys.get(row)
+    const chain = own ? [...meta.ancestors, own] : meta.ancestors
+    const key = [...chain].reverse().find((k) => !collapsed.has(k))
+    if (!key) return false
+    markTouched()
+    setFold(key, false)
+    applyAll()
+    return true
+  }
+
   // Tag pills (rendered via renderTo) finish sizing just after the first layout
   // pass, leaving list cells collapsed to one line until something forces a
   // reflow. Nudge a layout flush on the next frame so they wrap immediately.
@@ -1288,5 +1312,6 @@ const buildTable = (container: HTMLElement, args: BuildTableArgs): void => {
       void container.offsetHeight
     });
   }
+  return isGrouped ? closeGroupAt : null
 };
 export default buildTable
