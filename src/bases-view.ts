@@ -13,8 +13,10 @@ export const VIEW_TYPE_CARDS = 'collapsing-group-cards'
 // saved folds to the accordion/start-collapsed options so changing those
 // re-applies the default instead of restoring stale folds.
 const FOLD_KEY = 'foldState'
-// View-config key holding the manual group order: a flat list of fold keys.
-const ORDER_KEY = 'groupOrder'
+// View-config key holding the manual group order: a flat list of fold keys. Not
+// `groupOrder`: Obsidian 1.15.1 reads that key itself and drops every entry whose
+// group it does not find there.
+const ORDER_KEY = 'bcgtGroupOrder'
 
 export class GroupTableView extends BasesView {
   readonly type: string = VIEW_TYPE
