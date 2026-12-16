@@ -1,3 +1,5 @@
+import type { BasesPropertyId } from 'obsidian'
+
 // View options, read from the Bases view config (persisted in the .base file).
 export interface TableSettings {
   // Fixed row height preset: 'short' | 'medium' | 'tall' | 'extra' (1/2/4/8
@@ -27,6 +29,10 @@ export interface TableSettings {
   // Additional properties to sub-group by, in order (each adds one nesting level
   // below the groupBy). Values are used whole — NOT split on "/".
   subCols: string[]
+  // Columns for single groups, by fold key (the group's full path, as stored).
+  // Sub-groups inherit them; every other group shows the view's own columns.
+  // Table view only.
+  groupColumns: Map<string, BasesPropertyId[]>
   // What happens to sub-groups when a group is opened: 'first' (open the first
   // sub-group), 'all' (open all), or 'none' (keep them collapsed).
   openBehavior: string

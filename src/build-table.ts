@@ -95,6 +95,13 @@ class ListSuggest extends AbstractInputSuggest<string> {
   }
 }
 
+// One <table> of the view and the columns it shows.
+interface TableSection {
+  table: HTMLElement
+  columns: BasesPropertyId[]
+  tbody: HTMLElement
+}
+
 export interface BuildTableArgs {
   app: App
   view: BasesView
@@ -119,7 +126,6 @@ export interface BuildTableArgs {
 }
 
 const buildTable = (container: HTMLElement, args: BuildTableArgs): void => {
-  console.log("buildTable started");
   const { app, view, groups, columns, config, isGrouped, settings, keys, collapsed, applyOpenDefault, markTouched } =
     args
 
@@ -302,8 +308,6 @@ const buildTable = (container: HTMLElement, args: BuildTableArgs): void => {
     }
   }
 
-  console.log("isGrouped =", isGrouped);
-
   // ---- table head (column names) ----
   const rowHeightClass: Record<string, string> = {
     short: 'bcgt-rows-short',
@@ -312,10 +316,6 @@ const buildTable = (container: HTMLElement, args: BuildTableArgs): void => {
     extra: 'bcgt-rows-xtall',
     dynamic: 'bcgt-rows-dynamic',
   }
-  const table = container.createEl('table', {
-    cls: `bcgt-table ${rowHeightClass[settings.rowHeight] ?? 'bcgt-rows-short'}`,
-  });
-  console.log(table);
 
   // ---- column widths (shares the native table's `columnSize` map) ----
   const readColumnSize = (): Record<string, number> => {
@@ -334,104 +334,6 @@ const buildTable = (container: HTMLElement, args: BuildTableArgs): void => {
   }
   const widths = readColumnSize()
 
-  // ---- drag-to-resize ----
-  // table-layout:fixed takes column widths from the header row, but only engages
-  // when the table has a definite width — so we set the table width to the sum of
-  // the columns and each column width on its <th>. All via CSS custom properties
-  // (no static style assignment). max-width on cells is ignored by tables, which
-  // is why the earlier per-cell approach didn't render.
-  const MIN_COL_WIDTH = 40
-  const MAX_AUTOFIT_WIDTH = 800
-  const DEFAULT_COL_WIDTH = 150
-  const thEls: HTMLElement[] = []
-  const curWidths: number[] = columns.map((col) => {
-    const w = widths[col]
-    return typeof w === 'number' ? w : DEFAULT_COL_WIDTH
-  })
-  const applyTableWidth = (): void => {
-    const total = curWidths.reduce((sum, w) => sum + w, 0)
-    table.style.setProperty('--bcgt-table-w', `${total}px`)
-  }
-  const setColumnWidth = (colIndex: number, px: number): void => {
-    curWidths[colIndex] = px
-    thEls[colIndex]?.style.setProperty('--bcgt-w', `${px}px`)
-    applyTableWidth()
-  }
-  const persistWidth = (col: BasesPropertyId, px: number): void => {
-    // Only write while this table is on-screen, to avoid a write landing on
-    // another base's config during a view/base switch.
-    if (!table.isConnected) return
-    const map = readColumnSize()
-    map[col] = Math.round(px)
-    config.set('columnSize', map)
-  }
-
-  // Double-click auto-fit: measure the natural (unclamped, single-line) width of
-  // the header and each cell in the column by cloning them into an off-screen
-  // measuring box. Cloning avoids mutating live element styles (the review gate).
-  const autoFit = (colIndex: number, col: BasesPropertyId, th: HTMLElement): void => {
-    const measure = table.ownerDocument.body.createDiv('bcgt-measure')
-    let max = 0
-    const measureClone = (source: Element | null): void => {
-      if (!source) return
-      const clone = source.cloneNode(true) as HTMLElement
-      measure.empty()
-      measure.appendChild(clone)
-      max = Math.max(max, clone.getBoundingClientRect().width)
-    }
-    measureClone(th.querySelector('.bcgt-col-inner'))
-    const rows = table.querySelectorAll('.bcgt-row')
-    const limit = Math.min(rows.length, 300)
-    for (let r = 0; r < limit; r++) {
-      const cell = rows[r].children[colIndex]
-      measureClone(cell ? cell.querySelector('.bcgt-cell-content') : null)
-    }
-    measure.remove()
-    if (max <= 0) return
-    const width = Math.min(MAX_AUTOFIT_WIDTH, Math.max(MIN_COL_WIDTH, Math.round(max + 24)))
-    setColumnWidth(colIndex, width)
-    persistWidth(col, width)
-  }
-
-  const attachResize = (
-    handle: HTMLElement,
-    th: HTMLElement,
-    col: BasesPropertyId,
-    colIndex: number,
-  ): void => {
-    // Pointer capture keeps move/up events flowing even when the cursor leaves
-    // the thin handle, and avoids reaching for a window-level event target.
-    handle.addEventListener('pointerdown', (evt) => {
-      evt.preventDefault()
-      evt.stopPropagation()
-      handle.setPointerCapture(evt.pointerId)
-      const startX = evt.clientX
-      const startW = th.getBoundingClientRect().width
-      let finalW = startW
-      table.addClass('bcgt-is-resizing')
-      handle.addClass('is-active')
-      const onMove = (move: PointerEvent): void => {
-        finalW = Math.max(MIN_COL_WIDTH, startW + (move.clientX - startX))
-        setColumnWidth(colIndex, finalW)
-      }
-      const onUp = (): void => {
-        handle.releasePointerCapture(evt.pointerId)
-        handle.removeEventListener('pointermove', onMove)
-        handle.removeEventListener('pointerup', onUp)
-        table.removeClass('bcgt-is-resizing')
-        handle.removeClass('is-active')
-        if (Math.abs(finalW - startW) > 0.5) persistWidth(col, finalW)
-      }
-      handle.addEventListener('pointermove', onMove)
-      handle.addEventListener('pointerup', onUp)
-    })
-    handle.addEventListener('dblclick', (evt) => {
-      evt.preventDefault()
-      evt.stopPropagation()
-      autoFit(colIndex, col, th)
-    })
-  }
-
   // Current sort direction per property (read-only — the Bases API has no
   // public setSort, so we can show the arrow but not change sort on click).
   const sortMap = new Map<string, 'ASC' | 'DESC'>()
@@ -447,9 +349,18 @@ const buildTable = (container: HTMLElement, args: BuildTableArgs): void => {
     }
     if (sampleEntries.length >= 30) break
   }
+  // A column only some groups show may be empty on all of those, so look for it in
+  // the groups that show it.
+  const samplesFor = (col: BasesPropertyId): BasesEntry[] => {
+    if (columns.includes(col)) return sampleEntries
+    const owners = [...settings.groupColumns].filter(([, cols]) => cols.includes(col)).map(([key]) => key)
+    return groups
+      .filter((_, i) => owners.some((o) => keys[i] === o || keys[i].startsWith(o + SEP)))
+      .flatMap((g) => g.entries)
+  }
   const iconFor = (col: BasesPropertyId): string => {
     let sample: Value | null = null
-    for (const entry of sampleEntries) {
+    for (const entry of samplesFor(col)) {
       let value: Value | null = null
       try {
         value = entry.getValue(col)
@@ -476,9 +387,9 @@ const buildTable = (container: HTMLElement, args: BuildTableArgs): void => {
   // from the data since the API doesn't expose declared property types.
   const editTypeOf = new Map<string, EditType>()
   const listKindOf = new Map<string, ListKind>()
-  for (const col of columns) {
+  for (const col of new Set([...columns, ...[...settings.groupColumns.values()].flat()])) {
     if (!col.startsWith('note.')) continue
-    for (const entry of sampleEntries) {
+    for (const entry of samplesFor(col)) {
       let v: Value | null = null
       try {
         v = entry.getValue(col)
@@ -524,38 +435,179 @@ const buildTable = (container: HTMLElement, args: BuildTableArgs): void => {
     return cachedTags
   }
 
-  const headRow = table.createEl('thead').createEl('tr')
-  columns.forEach((col, i) => {
-    const th = headRow.createEl('th', { cls: 'bcgt-col-header' })
-    thEls[i] = th
-    th.style.setProperty('--bcgt-w', `${curWidths[i]}px`)
-    const inner = th.createDiv('bcgt-col-inner')
-    // Defensive: a single bad property must not crash the whole table render
-    // (some Obsidian calls throw internally on certain property ids).
-    try {
-      setIcon(inner.createSpan('bcgt-col-icon'), iconFor(col))
-    } catch {
-      /* skip icon */
+  const MIN_COL_WIDTH = 40
+  const MAX_AUTOFIT_WIDTH = 800
+  const DEFAULT_COL_WIDTH = 150
+  // Width setters of every table showing a column (see createSection).
+  const widthSetters = new Map<BasesPropertyId, ((px: number) => void)[]>()
+
+  // ---- tables ----
+  // The view is one table, unless `groupColumns` gives some group its own
+  // columns: each run of rows that share a column set is then its own table.
+  // `headFirst`: the column names open the table; otherwise the caller places
+  // them (below the header of the group that owns the columns).
+  const createSection = (
+    columns: BasesPropertyId[],
+    headFirst: boolean,
+    headAncestors: string[] = [],
+  ): TableSection & { renderHead: (parent: HTMLElement, ancestors: string[]) => void } => {
+    const table = container.createEl('table', {
+      cls: `bcgt-table ${rowHeightClass[settings.rowHeight] ?? 'bcgt-rows-short'}`,
+    })
+
+    // ---- drag-to-resize ----
+    // table-layout:fixed takes column widths from the header row, but only engages
+    // when the table has a definite width — so we set the table width to the sum of
+    // the columns and each column width on its <th> (or its <col>, when the table
+    // starts with a group header instead of a head row). All via CSS custom properties
+    // (no static style assignment). max-width on cells is ignored by tables, which
+    // is why the earlier per-cell approach didn't render.
+    const thEls: HTMLElement[] = []
+    const colEls: HTMLElement[] = []
+    const curWidths: number[] = columns.map((col) => {
+      const w = widths[col]
+      return typeof w === 'number' ? w : DEFAULT_COL_WIDTH
+    })
+    const applyTableWidth = (): void => {
+      const total = curWidths.reduce((sum, w) => sum + w, 0)
+      table.style.setProperty('--bcgt-table-w', `${total}px`)
     }
-    let displayName: string = col
-    try {
-      displayName = config.getDisplayName(col)
-    } catch {
-      /* fall back to the raw id */
+    const setColumnWidth = (colIndex: number, px: number): void => {
+      curWidths[colIndex] = px
+      thEls[colIndex]?.style.setProperty('--bcgt-w', `${px}px`)
+      colEls[colIndex]?.style.setProperty('--bcgt-w', `${px}px`)
+      applyTableWidth()
     }
-    inner.createSpan({ cls: 'bcgt-col-name', text: displayName })
-    const dir = sortMap.get(col)
-    if (dir) {
-      try {
-        setIcon(inner.createSpan('bcgt-col-sort'), dir === 'ASC' ? 'arrow-up' : 'arrow-down')
-      } catch {
-        /* skip sort icon */
+    // A column keeps one width across all the tables that show it.
+    columns.forEach((col, i) => {
+      const setters = widthSetters.get(col) ?? []
+      setters.push((px) => setColumnWidth(i, px))
+      widthSetters.set(col, setters)
+    })
+    const resizeColumn = (col: BasesPropertyId, px: number): void => {
+      for (const set of widthSetters.get(col) ?? []) set(px)
+    }
+    const persistWidth = (col: BasesPropertyId, px: number): void => {
+      // Only write while this table is on-screen, to avoid a write landing on
+      // another base's config during a view/base switch.
+      if (!table.isConnected) return
+      const map = readColumnSize()
+      map[col] = Math.round(px)
+      config.set('columnSize', map)
+    }
+
+    // Double-click auto-fit: measure the natural (unclamped, single-line) width of
+    // the header and each cell in the column by cloning them into an off-screen
+    // measuring box. Cloning avoids mutating live element styles (the review gate).
+    const autoFit = (colIndex: number, col: BasesPropertyId, th: HTMLElement): void => {
+      const measure = table.ownerDocument.body.createDiv('bcgt-measure')
+      let max = 0
+      const measureClone = (source: Element | null): void => {
+        if (!source) return
+        const clone = source.cloneNode(true) as HTMLElement
+        measure.empty()
+        measure.appendChild(clone)
+        max = Math.max(max, clone.getBoundingClientRect().width)
       }
+      measureClone(th.querySelector('.bcgt-col-inner'))
+      const rows = table.querySelectorAll('.bcgt-row')
+      const limit = Math.min(rows.length, 300)
+      for (let r = 0; r < limit; r++) {
+        const cell = rows[r].children[colIndex]
+        measureClone(cell ? cell.querySelector('.bcgt-cell-content') : null)
+      }
+      measure.remove()
+      if (max <= 0) return
+      const width = Math.min(MAX_AUTOFIT_WIDTH, Math.max(MIN_COL_WIDTH, Math.round(max + 24)))
+      resizeColumn(col, width)
+      persistWidth(col, width)
     }
-    attachResize(th.createDiv('bcgt-resize-handle'), th, col, i)
-  })
-  applyTableWidth()
-  const colCount = Math.max(columns.length, 1)
+
+    const attachResize = (
+      handle: HTMLElement,
+      th: HTMLElement,
+      col: BasesPropertyId,
+      colIndex: number,
+    ): void => {
+      // Pointer capture keeps move/up events flowing even when the cursor leaves
+      // the thin handle, and avoids reaching for a window-level event target.
+      handle.addEventListener('pointerdown', (evt) => {
+        evt.preventDefault()
+        evt.stopPropagation()
+        handle.setPointerCapture(evt.pointerId)
+        const startX = evt.clientX
+        const startW = th.getBoundingClientRect().width
+        let finalW = startW
+        table.addClass('bcgt-is-resizing')
+        handle.addClass('is-active')
+        const onMove = (move: PointerEvent): void => {
+          finalW = Math.max(MIN_COL_WIDTH, startW + (move.clientX - startX))
+          resizeColumn(col, finalW)
+        }
+        const onUp = (): void => {
+          handle.releasePointerCapture(evt.pointerId)
+          handle.removeEventListener('pointermove', onMove)
+          handle.removeEventListener('pointerup', onUp)
+          table.removeClass('bcgt-is-resizing')
+          handle.removeClass('is-active')
+          if (Math.abs(finalW - startW) > 0.5) persistWidth(col, finalW)
+        }
+        handle.addEventListener('pointermove', onMove)
+        handle.addEventListener('pointerup', onUp)
+      })
+      handle.addEventListener('dblclick', (evt) => {
+        evt.preventDefault()
+        evt.stopPropagation()
+        autoFit(colIndex, col, th)
+      })
+    }
+
+    const renderHead = (parent: HTMLElement, ancestors: string[]): void => {
+      const headRow = parent.createEl('tr')
+      if (ancestors.length > 0) rowMeta.push({ el: headRow, ancestors })
+      columns.forEach((col, i) => {
+        const th = headRow.createEl('th', { cls: 'bcgt-col-header' })
+        thEls[i] = th
+        th.style.setProperty('--bcgt-w', `${curWidths[i]}px`)
+        const inner = th.createDiv('bcgt-col-inner')
+        // Defensive: a single bad property must not crash the whole table render
+        // (some Obsidian calls throw internally on certain property ids).
+        try {
+          setIcon(inner.createSpan('bcgt-col-icon'), iconFor(col))
+        } catch {
+          /* skip icon */
+        }
+        let displayName: string = col
+        try {
+          displayName = config.getDisplayName(col)
+        } catch {
+          /* fall back to the raw id */
+        }
+        inner.createSpan({ cls: 'bcgt-col-name', text: displayName })
+        const dir = sortMap.get(col)
+        if (dir) {
+          try {
+            setIcon(inner.createSpan('bcgt-col-sort'), dir === 'ASC' ? 'arrow-up' : 'arrow-down')
+          } catch {
+            /* skip sort icon */
+          }
+        }
+        attachResize(th.createDiv('bcgt-resize-handle'), th, col, i)
+      })
+    }
+
+    if (headFirst) {
+      renderHead(table.createEl('thead'), headAncestors)
+    } else {
+      const colgroup = table.createEl('colgroup')
+      curWidths.forEach((px, i) => {
+        colEls[i] = colgroup.createEl('col', { cls: 'bcgt-col' })
+        colEls[i].style.setProperty('--bcgt-w', `${px}px`)
+      })
+    }
+    applyTableWidth()
+    return { table, columns, tbody: table.createEl('tbody', { cls: 'bcgt-group' }), renderHead }
+  }
 
   const valueOf = (entry: BasesEntry, col: BasesPropertyId): Value | null => {
     try {
@@ -918,7 +970,7 @@ const buildTable = (container: HTMLElement, args: BuildTableArgs): void => {
   }
 
   const renderDataRow = (
-    tbody: HTMLElement,
+    { tbody, columns }: TableSection,
     entry: BasesEntry,
     ancestors: string[],
     treePrefix: string,
@@ -970,7 +1022,7 @@ const buildTable = (container: HTMLElement, args: BuildTableArgs): void => {
     return settings.hideOrderPrefix ? stripOrderPrefix(label) : label
   }
   const renderHeader = (
-    tbody: HTMLElement,
+    { tbody, columns }: TableSection,
     depth: number,
     foldKey: string,
     ancestors: string[],
@@ -991,7 +1043,7 @@ const buildTable = (container: HTMLElement, args: BuildTableArgs): void => {
     // With the group note's own entry, the header is that note's row: the label
     // takes the first column and the other columns show the note's values.
     if (own) tr.addClass('bcgt-note-header')
-    else cell.colSpan = colCount
+    else cell.colSpan = Math.max(columns.length, 1)
     const inner = cell.createDiv('bcgt-group-inner')
     // Tree connector rail (├──/└──/│) as full-height CSS segments.
     renderTreeRail(inner, treePrefix)
@@ -1054,58 +1106,104 @@ const buildTable = (container: HTMLElement, args: BuildTableArgs): void => {
     tr.addEventListener('click', () => (isTop ? toggleTop(foldKey) : toggleFold(foldKey)))
   }
 
+  // ---- which table a row goes into ----
+  // The table being filled; null right after a group with its own columns, so
+  // whatever follows starts a new one.
+  let current: TableSection | null = null
+  // Column sets interrupted by such groups → the groups enclosing everything that
+  // came in between. While one of those is folded, the rows on either side touch,
+  // so the column names need no repeat.
+  const interrupted = new Map<string, string[]>()
+  const sameColumns = (a: BasesPropertyId[], b: BasesPropertyId[]): boolean =>
+    a.length === b.length && a.every((c, i) => c === b[i])
+
+  // The table for rows with `cols`: the current one if it shows them, else a new
+  // one that opens with the column names. `newGroup` starts a fresh tbody.
+  const sectionFor = (cols: BasesPropertyId[], ancestors: string[], newGroup: boolean): TableSection => {
+    if (!current || !sameColumns(current.columns, cols)) {
+      const between = interrupted.get(cols.join('\n')) ?? []
+      current = createSection(cols, true, [...new Set([...ancestors, ...between])])
+      interrupted.clear()
+    } else if (newGroup && current.tbody.hasChildNodes()) {
+      current = { ...current, tbody: current.table.createEl('tbody', { cls: 'bcgt-group' }) }
+    }
+    return current
+  }
+  // The table of a group with its own columns: header first, then column names.
+  const ownSection = (cols: BasesPropertyId[], ancestors: string[]): ReturnType<typeof createSection> => {
+    for (const [key, groups] of interrupted) {
+      interrupted.set(key, groups.filter((k) => ancestors.includes(k)))
+    }
+    if (current) interrupted.set(current.columns.join('\n'), ancestors)
+    const section = createSection(cols, false)
+    current = section
+    return section
+  }
+
   // ---- Option X: split each group value on '/' into a nested tree ----
   // Standard tree-prefix recursion: `prefix` is the accumulated "│  "/"   "
   // segments for the ancestors; `isLast` marks this node as its parent's last
   // child (└── vs ├──). Connectors are drawn only below the top band (depth>0).
+  // A group listed in `groupColumns` switches to its own columns; its sub-groups
+  // inherit them (`inherited`) unless listed themselves.
   const renderNode = (
-    tbody: HTMLElement,
     node: TreeNode,
     depth: number,
     ancestors: string[],
     labelPath: string[],
     prefix: string,
     isLast: boolean,
+    inherited: BasesPropertyId[],
   ): void => {
+    const ownCols = settings.groupColumns.get(node.key)
+    const cols = ownCols ?? inherited
+    const own = ownCols ? ownSection(ownCols, ancestors) : null
+    const section = own ?? sectionFor(cols, ancestors, depth === 0)
     const segLabel = node.label === '__bcgt_none__' ? '(none)' : groupLabel(node.label)
     const breadcrumb = [...labelPath, segLabel]
     const treePrefix = depth === 0 ? '' : prefix + (isLast ? '└── ' : '├── ')
     // The group's note listed in its own group is shown on the header instead
     // of as a row below it (the header already links to the note).
     const note = groupNote(node.key, node.label, segLabel)
-    const own =
-      note && columns[0] === 'file.name'
+    const noteEntry =
+      note && cols[0] === 'file.name'
         ? node.entries.find((e) => e.file?.path === note.file.path) ?? null
         : null
-    const entries = own ? node.entries.filter((e) => e !== own) : node.entries
+    const entries = noteEntry ? node.entries.filter((e) => e !== noteEntry) : node.entries
     renderHeader(
-      tbody,
+      section,
       depth,
       node.key,
       ancestors,
       settings.breadcrumb ? breadcrumb.join(' → ') : segLabel,
-      nodeTotal(node) - (own ? 1 : 0),
+      nodeTotal(node) - (noteEntry ? 1 : 0),
       node.children.size,
       treePrefix,
       null,
       note,
-      own,
+      noteEntry,
     )
     const childAncestors = [...ancestors, node.key]
+    own?.renderHead(own.tbody, childAncestors)
     const childPrefix = depth === 0 ? '' : prefix + (isLast ? '    ' : '│   ')
     const kids = [...node.children.values()]
     const total = kids.length + entries.length
     kids.forEach((child, i) => {
-      renderNode(tbody, child, depth + 1, childAncestors, breadcrumb, childPrefix, i === total - 1)
+      renderNode(child, depth + 1, childAncestors, breadcrumb, childPrefix, i === total - 1, cols)
     })
     entries.forEach((entry, j) => {
       const last = kids.length + j === total - 1
-      renderDataRow(tbody, entry, childAncestors, childPrefix + (last ? '└── ' : '├── '))
+      renderDataRow(
+        sectionFor(cols, childAncestors, false),
+        entry,
+        childAncestors,
+        childPrefix + (last ? '└── ' : '├── '),
+      )
     })
+    if (own) current = null
   }
 
   if (isGrouped && (settings.subGroup || settings.subCols.length > 0)) {
-    console.log("creating root tbody");
     // Build the grouped tree + relationship maps (shared, view-agnostic core).
     const { roots, topLevelKeys: tlk, rootEntries } = buildGroupTree({
       groups,
@@ -1120,8 +1218,8 @@ const buildTable = (container: HTMLElement, args: BuildTableArgs): void => {
     // Entries whose stripped group value is empty (files in the base's own
     // folder) render at the top, un-railed, with no group header.
     if (rootEntries.length > 0) {
-      const tbody = table.createEl('tbody', { cls: 'bcgt-group' })
-      for (const entry of rootEntries) renderDataRow(tbody, entry, [], '')
+      const section = sectionFor(columns, [], true)
+      for (const entry of rootEntries) renderDataRow(section, entry, [], '')
     }
     // Initialise sub-group folds per "when opening a group" for the default
     // (unsaved) state: open top groups get the open-behavior applied; collapsed
@@ -1136,30 +1234,29 @@ const buildTable = (container: HTMLElement, args: BuildTableArgs): void => {
       }
     }
     for (const root of roots) {
-      console.log("rendering root", root);
-      const tbody = table.createEl('tbody', { cls: 'bcgt-group' })
-      console.log("tbody count (nested loop):", table.querySelectorAll("tbody").length);
-      renderNode(tbody, root, 0, [], [], '', true);
+      renderNode(root, 0, [], [], '', true, columns)
     }
   } else {
     // Flat: one tbody per Bases group (sub-grouping off, or no groupBy). No tree
     // connectors here — the empty prefix keeps rows un-railed.
     groups.forEach((group, gi) => {
-      console.log("rendering flat group", gi, group);
       const topKey = keys[gi]
-      const tbody = table.createEl('tbody', { cls: 'bcgt-group' })
-      console.log("tbody count (flat loop):", table.querySelectorAll("tbody").length);
+      const ownCols = isGrouped ? settings.groupColumns.get(topKey) : undefined
+      const own = ownCols ? ownSection(ownCols, []) : null
+      const section = own ?? sectionFor(columns, [], true)
       let baseAncestors: string[] = []
       if (isGrouped) {
         const hasKey = group.hasKey() && group.key
         const labelStr = hasKey ? groupLabel(group.key!.toString()) : '(none)'
         renderHeader(
-          tbody, 0, topKey, [], labelStr, group.entries.length, 0, '', null,
+          section, 0, topKey, [], labelStr, group.entries.length, 0, '', null,
           hasKey ? groupNote(topKey, labelStr, labelStr) : null,
         )
         baseAncestors = [topKey]
       }
-      for (const entry of group.entries) renderDataRow(tbody, entry, baseAncestors, '')
+      own?.renderHead(own.tbody, baseAncestors)
+      for (const entry of group.entries) renderDataRow(section, entry, baseAncestors, '')
+      if (own) current = null
     })
   }
 
@@ -1173,10 +1270,10 @@ const buildTable = (container: HTMLElement, args: BuildTableArgs): void => {
   // Tag pills (rendered via renderTo) finish sizing just after the first layout
   // pass, leaving list cells collapsed to one line until something forces a
   // reflow. Nudge a layout flush on the next frame so they wrap immediately.
-  const win = table.ownerDocument.defaultView;
+  const win = container.ownerDocument.defaultView;
   if (win) {
     win.requestAnimationFrame(() => {
-      void table.offsetHeight
+      void container.offsetHeight
     });
   }
 };

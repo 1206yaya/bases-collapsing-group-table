@@ -98,6 +98,23 @@ The **Collapsing group cards** view renders entries as cards (cover image + titl
 
 The cover and filename are clickable to open the note.
 
+### Columns per group
+In the table view, a group can show its own columns. Write `groupColumns` in the view's YAML (there is no menu option for it):
+
+```yaml
+views:
+  - type: collapsing-group-table
+    order:
+      - file.name
+      - summary
+    groupColumns:
+      4. Follow-up:
+        - file.name
+        - next_check
+```
+
+The key is the group's name as stored, including a sort number hidden from view; a nested group is written as its path (`4. Follow-up/Watch`). Columns are written as in `order`. Sub-groups inherit the columns unless they are listed themselves, and groups not listed keep the view's `order`. The column names are repeated under the group's header, and again after it. A column has one width across the whole view.
+
 ### Image viewer
 Cards whose **file is an image** (`png`, `jpg`, `jpeg`, `gif`, `webp`, `svg`, …) open a full-screen viewer when clicked; note cards open the note as usual. In the viewer:
 

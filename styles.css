@@ -81,8 +81,10 @@
 }
 
 /* Per-column width comes from each header <th> (authoritative under
-   table-layout:fixed); unsized columns use the default. */
-.bcgt-col-header {
+   table-layout:fixed), or from a <col> in a table that opens with a group header
+   (a group with its own columns); unsized columns use the default. */
+.bcgt-col-header,
+.bcgt-col {
   width: var(--bcgt-w, 150px);
 }
 

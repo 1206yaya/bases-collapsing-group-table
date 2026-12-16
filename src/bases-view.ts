@@ -18,6 +18,10 @@ const FOLD_KEY = 'foldState'
 // group it does not find there.
 const ORDER_KEY = 'bcgtGroupOrder'
 
+// A property as written in a .base file → its id (a bare name is a note property).
+const toPropertyId = (raw: string): BasesPropertyId =>
+  (/^(note|file|formula)\./.test(raw) ? raw : `note.${raw}`) as BasesPropertyId
+
 export class GroupTableView extends BasesView {
   readonly type: string = VIEW_TYPE
 
@@ -213,6 +217,7 @@ export class GroupTableView extends BasesView {
       // default true
       explodeLists: this.config.get('explodeLists') !== false,
       subCols: this.readSubCols(),
+      groupColumns: this.readGroupColumns(),
       openBehavior: typeof this.config.get('openBehavior') === 'string'
         ? (this.config.get('openBehavior') as string)
         : 'first',
@@ -228,6 +233,22 @@ export class GroupTableView extends BasesView {
     }
   }
 
+  // `groupColumns` from the view config: { "<group path>": [property, ...] }, with
+  // properties written as in `order`. Anything malformed is ignored.
+  private readGroupColumns(): Map<string, BasesPropertyId[]> {
+    const out = new Map<string, BasesPropertyId[]>()
+    const raw = this.config.get('groupColumns')
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out
+    for (const [key, val] of Object.entries(raw as Record<string, unknown>)) {
+      if (!Array.isArray(val)) continue
+      const cols = val
+        .filter((c): c is string => typeof c === 'string' && c.trim().length > 0)
+        .map((c) => toPropertyId(c.trim()))
+      if (cols.length > 0) out.set(key.trim(), cols)
+    }
+    return out
+  }
+
   // The view's groupBy property (as a property id) and direction. `groupBy`
   // isn't fully typed in the public API, so read it defensively.
   private readGroupBy(): { groupBy: BasesPropertyId | null; direction: 'ASC' | 'DESC' } {
@@ -236,8 +257,7 @@ export class GroupTableView extends BasesView {
     const raw = typeof gb?.property === 'string' ? gb.property.trim() : ''
     const direction = gb?.direction === 'DESC' ? 'DESC' : 'ASC'
     if (!raw) return { groupBy: null, direction }
-    const id = /^(note|file|formula)\./.test(raw) ? raw : `note.${raw}`
-    return { groupBy: id as BasesPropertyId, direction }
+    return { groupBy: toPropertyId(raw), direction }
   }
 
   // Resolve the "strip prefix" option (only when nesting). The field may hold a
