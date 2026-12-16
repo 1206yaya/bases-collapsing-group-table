@@ -1,5 +1,14 @@
 import { BasesEntry, BasesPropertyId, DateValue, setIcon, TFile, Value } from 'obsidian'
-import { buildGroupTree, cleanLabel, groupByNames, nodeTotal, uniqueNoteCount, type TreeNode } from './group-tree'
+import {
+  buildGroupTree,
+  cleanLabel,
+  groupByNames,
+  MAX_BAND_DEPTH,
+  nodeTotal,
+  stripOrderPrefix,
+  uniqueNoteCount,
+  type TreeNode,
+} from './group-tree'
 import type { BuildTableArgs } from './build-table'
 import { formatDate } from './format-date'
 import { findGroupNote, renderGroupNoteLink } from './group-note'
@@ -399,22 +408,25 @@ const buildCards = (container: HTMLElement, args: BuildTableArgs): void => {
     const isTop = depth === 0
     const header = parent.createDiv(`bcgt-card-group ${isTop ? 'bcgt-card-group-top' : 'bcgt-card-group-sub'}`)
     header.style.setProperty('--depth', String(depth))
+    if (settings.depthColors) header.addClass(`bcgt-depth-${Math.min(depth, MAX_BAND_DEPTH)}`)
     rowMeta.push({ el: header, ancestors })
     const chevron = header.createSpan('bcgt-chevron')
     setIcon(chevron, 'chevron-down')
     chevrons.push({ key: foldKey, el: chevron })
-    if (settings.showCount) {
+    if (settings.showCount && (isTop || settings.subGroupCount)) {
       header.createSpan({ cls: 'bcgt-group-count', text: String(nodeTotal(node)) })
     }
     const label = header.createSpan('bcgt-group-label')
-    const labelText = node.label === '__bcgt_none__' ? '(none)' : cleanLabel(node.label)
+    const clean = cleanLabel(node.label)
+    const labelText =
+      node.label === '__bcgt_none__' ? '(none)' : settings.hideOrderPrefix ? stripOrderPrefix(clean) : clean
     const noteFile = findGroupNote(app, settings.groupNoteFolder, node.key, node.label)
     if (noteFile) {
       renderGroupNoteLink(label, labelText, noteFile, app, { source: view.type, hoverParent: view })
     } else {
       label.setText(labelText)
     }
-    if (node.children.size > 1) {
+    if (settings.branchTally && node.children.size > 1) {
       header.createSpan({ cls: 'bcgt-subgroup-tally', text: String(node.children.size) })
     }
     groupDrag?.attach(header, header, foldKey)

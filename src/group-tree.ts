@@ -39,6 +39,12 @@ export const cleanLabel = (s: string): string => {
   return t.trim() || s
 }
 
+// A leading "1. " on a group name only fixes its sort order; drop it for display.
+export const stripOrderPrefix = (s: string): string => s.replace(/^\d+\.\s+/, '') || s
+
+// Deepest level with its own header band colour (see styles.css).
+export const MAX_BAND_DEPTH = 6
+
 // Friendly names of all the group-by columns: the Base's groupBy property plus
 // any sub-group columns chosen in the dialog (for the control-bar "GroupBy:" line).
 interface ConfigGroupBy {

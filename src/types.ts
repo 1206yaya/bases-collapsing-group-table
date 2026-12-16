@@ -9,6 +9,16 @@ export interface TableSettings {
   startCollapsed: boolean
   // Show the entry count beside each group header.
   showCount: boolean
+  // Sub-group headers show their entry count too. Off by default: only the top
+  // level carries a count.
+  subGroupCount: boolean
+  // Show the number of direct sub-groups after a group's name. Off by default.
+  branchTally: boolean
+  // Drop a leading sort number from group names ("1. Tools" reads "Tools"). The
+  // number still decides the order. On by default.
+  hideOrderPrefix: boolean
+  // Colour the header bands by depth, one hue per level. On by default.
+  depthColors: boolean
   // Split the groupBy value on "/" into a nested tree.
   subGroup: boolean
   // A list-valued groupBy puts the note in one group per list element (so one

@@ -118,6 +118,10 @@ Options are set from the Base **view configuration** menu, grouped into sections
 | Accordion mode | off | Expanding a top group collapses the others. |
 | Start with groups collapsed | off | Open with all groups folded. |
 | Show entry count on group headers | on | Show the entry-count badge. |
+| Show entry count on sub-group headers too | off | Off: only top-level headers carry the entry count. |
+| Show the number of sub-groups after a group name | off | Adds the count of direct sub-groups after the name. |
+| Hide a leading sort number in group names | on | `1. Tools` reads `Tools`; the number still decides the order. |
+| Colour group header bands by depth | on | One hue per nesting level. |
 | Split groupBy value on "/" to nest | off | Split `/`-delimited group values into a nested tree. |
 | Show parent path in sub-group headers | off | Sub-group headers show just `B`; turn on to read `A → B`. |
 | Manual group order | off | Group headers get a grip; drag one above or below a sibling to reorder. The order is saved in the view (`bcgtGroupOrder`); turn off to go back to the sorted order. A header only moves among the groups that share its parent. |

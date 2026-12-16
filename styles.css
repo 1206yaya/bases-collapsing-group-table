@@ -482,6 +482,30 @@
   filter: brightness(1.15);
 }
 
+/* A header that doubles as its group note's row: the note's other columns
+   continue the header band. */
+.bcgt-group-header > .bcgt-note-cell {
+  background-color: var(--background-modifier-active-hover);
+  border-top: 1px solid var(--background-modifier-border);
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.bcgt-subgroup-header > .bcgt-note-cell {
+  background-color: color-mix(
+    in srgb,
+    var(--background-modifier-active-hover) 50%,
+    var(--background-secondary)
+  );
+}
+
+.bcgt-note-header:hover > .bcgt-note-cell {
+  filter: brightness(1.15);
+}
+
+.bcgt-note-header > .bcgt-note-cell {
+  user-select: text;
+}
+
 .bcgt-group-inner {
   /* inline-flex so it sizes to its content (chevron + name + count). No sticky
      positioning — it offset the header rail relative to the data-row rail and
@@ -1017,4 +1041,29 @@
 .bcgt-drop-after > td,
 .bcgt-card-group.bcgt-drop-after {
   box-shadow: inset 0 -2px 0 var(--interactive-accent);
+}
+
+/* ---- header bands coloured by depth (the "depthColors" view option) ----
+   One hue per level, mixed thinly into the page background. Levels below the
+   last hue keep it. */
+.bcgt-depth-0 { --bcgt-hue: var(--color-purple-rgb); }
+.bcgt-depth-1 { --bcgt-hue: var(--color-blue-rgb); }
+.bcgt-depth-2 { --bcgt-hue: var(--color-cyan-rgb); }
+.bcgt-depth-3 { --bcgt-hue: var(--color-green-rgb); }
+.bcgt-depth-4 { --bcgt-hue: var(--color-yellow-rgb); }
+.bcgt-depth-5 { --bcgt-hue: var(--color-orange-rgb); }
+.bcgt-depth-6 { --bcgt-hue: var(--color-red-rgb); }
+
+.bcgt-group-header[class*='bcgt-depth-'] > td,
+.bcgt-subgroup-header[class*='bcgt-depth-'] > td,
+.bcgt-card-group[class*='bcgt-depth-'] {
+  background-color: color-mix(in srgb, rgb(var(--bcgt-hue)) 22%, var(--background-primary));
+}
+
+/* On a coloured band the linked note's name sits on the plain row background,
+   as a badge like the count. */
+[class*='bcgt-depth-'] .bcgt-group-label .bcgt-group-note-link {
+  background-color: var(--background-primary);
+  border-radius: var(--radius-s);
+  padding: 0 var(--size-4-2);
 }

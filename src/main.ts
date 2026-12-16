@@ -59,6 +59,30 @@ export default class CollapsingGroupTablePlugin extends Plugin {
           },
           {
             type: 'toggle',
+            displayName: 'Show entry count on sub-group headers too',
+            key: 'subGroupCount',
+            default: false,
+          },
+          {
+            type: 'toggle',
+            displayName: 'Show the number of sub-groups after a group name',
+            key: 'branchTally',
+            default: false,
+          },
+          {
+            type: 'toggle',
+            displayName: 'Hide a leading sort number in group names ("1. Tools" → "Tools")',
+            key: 'hideOrderPrefix',
+            default: true,
+          },
+          {
+            type: 'toggle',
+            displayName: 'Colour group header bands by depth',
+            key: 'depthColors',
+            default: true,
+          },
+          {
+            type: 'toggle',
             displayName: 'Split groupBy value on "/" to nest',
             key: 'subGroup',
             default: false,

@@ -18,7 +18,16 @@ import {
   setIcon,
 } from 'obsidian'
 import type { TableSettings } from './types'
-import { buildGroupTree, cleanLabel, groupByNames, nodeTotal, uniqueNoteCount, type TreeNode } from './group-tree'
+import {
+  buildGroupTree,
+  cleanLabel,
+  groupByNames,
+  MAX_BAND_DEPTH,
+  nodeTotal,
+  stripOrderPrefix,
+  uniqueNoteCount,
+  type TreeNode,
+} from './group-tree'
 import { formatDate } from './format-date'
 import { findGroupNote, renderGroupNoteLink } from './group-note'
 import { createGroupDrag, siblingKeys } from './group-order'
@@ -956,6 +965,10 @@ const buildTable = (container: HTMLElement, args: BuildTableArgs): void => {
 
   // A collapsible header row (top group or, when depth > 0, a sub-group). Single
   // spanning cell; sub-groups are indented by depth and, with the breadcrumb option, read "A → B".
+  const groupLabel = (raw: string): string => {
+    const label = cleanLabel(raw)
+    return settings.hideOrderPrefix ? stripOrderPrefix(label) : label
+  }
   const renderHeader = (
     tbody: HTMLElement,
     depth: number,
@@ -967,20 +980,25 @@ const buildTable = (container: HTMLElement, args: BuildTableArgs): void => {
     treePrefix: string,
     labelValue?: Value | null,
     note?: { file: TFile; text: string } | null,
+    own?: BasesEntry | null,
   ): void => {
     allFoldKeys.add(foldKey)
     const isTop = depth === 0
     const tr = tbody.createEl('tr', { cls: isTop ? 'bcgt-group-header' : 'bcgt-subgroup-header' })
+    if (settings.depthColors) tr.addClass(`bcgt-depth-${Math.min(depth, MAX_BAND_DEPTH)}`)
     rowMeta.push({ el: tr, ancestors })
     const cell = tr.createEl('td', { cls: isTop ? 'bcgt-group-cell' : 'bcgt-subgroup-cell' })
-    cell.colSpan = colCount
+    // With the group note's own entry, the header is that note's row: the label
+    // takes the first column and the other columns show the note's values.
+    if (own) tr.addClass('bcgt-note-header')
+    else cell.colSpan = colCount
     const inner = cell.createDiv('bcgt-group-inner')
     // Tree connector rail (├──/└──/│) as full-height CSS segments.
     renderTreeRail(inner, treePrefix)
     const chevron = inner.createSpan('bcgt-chevron')
     setIcon(chevron, 'chevron-down')
     chevrons.push({ key: foldKey, el: chevron })
-    if (settings.showCount) {
+    if (settings.showCount && (isTop || settings.subGroupCount)) {
       inner.createSpan({ cls: 'bcgt-group-count', text: String(count) })
     }
     const label = inner.createSpan('bcgt-group-label')
@@ -999,7 +1017,7 @@ const buildTable = (container: HTMLElement, args: BuildTableArgs): void => {
       label.setText(labelText)
     }
     if (labelText === '(none)') label.addClass('bcgt-group-none')
-    if (subCount > 1) {
+    if (settings.branchTally && subCount > 1) {
       inner.createSpan({ cls: 'bcgt-subgroup-tally', text: String(subCount) })
     }
     // Accordion keeps one group open per level, so "open a whole level" has no
@@ -1022,6 +1040,16 @@ const buildTable = (container: HTMLElement, args: BuildTableArgs): void => {
         })
       }
     }
+    if (own) {
+      columns.slice(1).forEach((col) => {
+        const td = tr.createEl('td', { cls: 'bcgt-cell bcgt-note-cell' })
+        renderCell(td, td, own, col)
+        // A click that edits a cell must not also fold the group.
+        if (td.hasClass('bcgt-cell-editable') || td.querySelector('input')) {
+          td.addEventListener('click', (evt) => evt.stopPropagation())
+        }
+      })
+    }
     groupDrag?.attach(tr, inner, foldKey)
     tr.addEventListener('click', () => (isTop ? toggleTop(foldKey) : toggleFold(foldKey)))
   }
@@ -1039,29 +1067,38 @@ const buildTable = (container: HTMLElement, args: BuildTableArgs): void => {
     prefix: string,
     isLast: boolean,
   ): void => {
-    const segLabel = node.label === '__bcgt_none__' ? '(none)' : cleanLabel(node.label)
+    const segLabel = node.label === '__bcgt_none__' ? '(none)' : groupLabel(node.label)
     const breadcrumb = [...labelPath, segLabel]
     const treePrefix = depth === 0 ? '' : prefix + (isLast ? '└── ' : '├── ')
+    // The group's note listed in its own group is shown on the header instead
+    // of as a row below it (the header already links to the note).
+    const note = groupNote(node.key, node.label, segLabel)
+    const own =
+      note && columns[0] === 'file.name'
+        ? node.entries.find((e) => e.file?.path === note.file.path) ?? null
+        : null
+    const entries = own ? node.entries.filter((e) => e !== own) : node.entries
     renderHeader(
       tbody,
       depth,
       node.key,
       ancestors,
       settings.breadcrumb ? breadcrumb.join(' → ') : segLabel,
-      nodeTotal(node),
+      nodeTotal(node) - (own ? 1 : 0),
       node.children.size,
       treePrefix,
       null,
-      groupNote(node.key, node.label, segLabel),
+      note,
+      own,
     )
     const childAncestors = [...ancestors, node.key]
     const childPrefix = depth === 0 ? '' : prefix + (isLast ? '    ' : '│   ')
     const kids = [...node.children.values()]
-    const total = kids.length + node.entries.length
+    const total = kids.length + entries.length
     kids.forEach((child, i) => {
       renderNode(tbody, child, depth + 1, childAncestors, breadcrumb, childPrefix, i === total - 1)
     })
-    node.entries.forEach((entry, j) => {
+    entries.forEach((entry, j) => {
       const last = kids.length + j === total - 1
       renderDataRow(tbody, entry, childAncestors, childPrefix + (last ? '└── ' : '├── '))
     })
@@ -1115,7 +1152,7 @@ const buildTable = (container: HTMLElement, args: BuildTableArgs): void => {
       let baseAncestors: string[] = []
       if (isGrouped) {
         const hasKey = group.hasKey() && group.key
-        const labelStr = hasKey ? cleanLabel(group.key!.toString()) : '(none)'
+        const labelStr = hasKey ? groupLabel(group.key!.toString()) : '(none)'
         renderHeader(
           tbody, 0, topKey, [], labelStr, group.entries.length, 0, '', null,
           hasKey ? groupNote(topKey, labelStr, labelStr) : null,

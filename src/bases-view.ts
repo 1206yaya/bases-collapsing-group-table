@@ -203,6 +203,12 @@ export class GroupTableView extends BasesView {
       startCollapsed: this.config.get('startCollapsed') === true,
       // default true
       showCount: this.config.get('showCount') !== false,
+      subGroupCount: this.config.get('subGroupCount') === true,
+      branchTally: this.config.get('branchTally') === true,
+      // default true
+      hideOrderPrefix: this.config.get('hideOrderPrefix') !== false,
+      // default true
+      depthColors: this.config.get('depthColors') !== false,
       subGroup: this.config.get('subGroup') === true,
       // default true
       explodeLists: this.config.get('explodeLists') !== false,
