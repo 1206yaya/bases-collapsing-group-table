@@ -1069,3 +1069,35 @@
   border-radius: var(--radius-s);
   padding: 0 var(--size-4-2);
 }
+
+/* Hide button at the right end of a row's cell; shows on hover or focus. */
+.bcgt-cell.bcgt-has-hide {
+  position: relative;
+}
+
+.bcgt-hide-btn.clickable-icon {
+  position: absolute;
+  top: 50%;
+  right: var(--size-2-1);
+  transform: translateY(-50%);
+  height: auto;
+  padding: var(--size-2-1) var(--size-2-2);
+  background-color: var(--background-secondary);
+  opacity: 0;
+}
+
+.bcgt-row:hover .bcgt-hide-btn,
+.bcgt-hide-btn:focus-visible {
+  opacity: 1;
+}
+
+/* No hover on touch screens. */
+@media (hover: none) {
+  .bcgt-hide-btn.clickable-icon {
+    opacity: 1;
+  }
+}
+
+.bcgt-undo {
+  margin-left: var(--size-4-2);
+}

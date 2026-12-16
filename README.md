@@ -115,6 +115,21 @@ views:
 
 The key is the group's name as stored, including a sort number hidden from view; a nested group is written as its path (`4. Follow-up/Watch`). Columns are written as in `order`. Sub-groups inherit the columns unless they are listed themselves, and groups not listed keep the view's `order`. The column names are repeated under the group's header, and again after it. A column has one width across the whole view.
 
+### Hide button per row
+In the table view, rows can carry a button that hides them with one click. Write `hideProperty` in the view's YAML (there is no menu option for it) and filter on it:
+
+```yaml
+views:
+  - type: collapsing-group-table
+    filters:
+      and:
+        - hidden != true
+    hideProperty: hidden
+    hideButtonColumn: file.name
+```
+
+The button shows on hover at the right end of the `hideButtonColumn` cell (the first column if unset). It sets the property to `true` in the note, changing only that line of the frontmatter, and a notice offers to undo it. On a row that is already hidden — in a view that filters for `hidden == true` — the button removes the property again.
+
 ### Image viewer
 Cards whose **file is an image** (`png`, `jpg`, `jpeg`, `gif`, `webp`, `svg`, …) open a full-screen viewer when clicked; note cards open the note as usual. In the viewer:
 

@@ -53,4 +53,9 @@ export interface TableSettings {
   // The saved manual order (fold keys); empty when `manualOrder` is off, so the
   // groups keep the order Bases sorted them in.
   groupOrder: string[]
+  // Checkbox property a row's hide button sets on its note. Blank = no button.
+  // The base's filters decide what hiding means. Table view only.
+  hideProperty: string
+  // Column whose cell carries the hide button; null = the row's first column.
+  hideButtonColumn: BasesPropertyId | null
 }

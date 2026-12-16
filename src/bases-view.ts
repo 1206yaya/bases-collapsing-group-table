@@ -201,6 +201,8 @@ export class GroupTableView extends BasesView {
     const rh = this.config.get('rowHeight')
     const gnf = this.config.get('groupNoteFolder')
     const manualOrder = this.config.get('manualOrder') === true
+    const hide = this.config.get('hideProperty')
+    const hideCol = this.config.get('hideButtonColumn')
     return {
       rowHeight: typeof rh === 'string' ? rh : 'short',
       accordion: this.config.get('accordion') === true,
@@ -230,6 +232,8 @@ export class GroupTableView extends BasesView {
       levelButtons: this.config.get('levelButtons') !== false,
       manualOrder,
       groupOrder: manualOrder ? readGroupOrder(this.config.get(ORDER_KEY)) : [],
+      hideProperty: typeof hide === 'string' ? hide.trim().replace(/^note\./, '') : '',
+      hideButtonColumn: typeof hideCol === 'string' && hideCol.trim() ? toPropertyId(hideCol.trim()) : null,
     }
   }
 

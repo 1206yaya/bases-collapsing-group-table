@@ -31,6 +31,7 @@ import {
 import { formatDate } from './format-date'
 import { findGroupNote, renderGroupNoteLink } from './group-note'
 import { createGroupDrag, siblingKeys } from './group-order'
+import { renderHideButton } from './hide-button'
 
 // Inline-editable note-property types (written back to frontmatter).
 type EditType = 'bool' | 'number' | 'date' | 'text' | 'list'
@@ -977,6 +978,8 @@ const buildTable = (container: HTMLElement, args: BuildTableArgs): void => {
   ): void => {
     const row = tbody.createEl('tr', { cls: 'bcgt-row' })
     rowMeta.push({ el: row, ancestors })
+    const { hideProperty, hideButtonColumn } = settings
+    const hideAt = hideButtonColumn ? Math.max(columns.indexOf(hideButtonColumn), 0) : 0
     columns.forEach((col, ci) => {
       const td = row.createEl('td', { cls: 'bcgt-cell' })
       if (ci === 0 && treePrefix) {
@@ -989,6 +992,15 @@ const buildTable = (container: HTMLElement, args: BuildTableArgs): void => {
         renderCell(td, td, entry, col)
       } else {
         renderCell(td, td, entry, col)
+      }
+      if (hideProperty && ci === hideAt && entry.file) {
+        const flag = valueOf(entry, `note.${hideProperty}`)
+        renderHideButton(td, {
+          app,
+          file: entry.file,
+          property: hideProperty,
+          isHidden: flag instanceof BooleanValue && flag.isTruthy(),
+        })
       }
     })
   }
